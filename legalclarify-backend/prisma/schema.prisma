@@ -1,0 +1,254 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  username  String?  @unique
+  password  String?
+  name      String?
+  avatar    String?
+  role      Role     @default(USER)
+  plan      Plan     @default(FREE)
+  
+  // Preferences
+  expertiseLevel ExpertiseLevel @default(BEGINNER)
+  
+  // Tracking
+  documentsProcessed Int @default(0)
+  apiUsageCount      Int @default(0)
+  lastLogin         DateTime?
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relations
+  documents    Document[]
+  chatSessions ChatSession[]
+  apiUsage     APIUsage[]
+  
+  @@map("users")
+}
+
+model Document {
+  id          String     @id @default(cuid())
+  filename    String
+  originalName String
+  mimeType    String
+  size        Int
+  filePath    String
+  
+  // Document metadata
+  title       String?
+  documentType DocumentType?
+  pageCount   Int?
+  language    String?     @default("en")
+  
+  // Processing status
+  status      ProcessingStatus @default(UPLOADED)
+  ocrText     String?
+  extractedText String?
+  
+  // Analysis results
+  summary     String?
+  complexity  ComplexityLevel?
+  riskScore   Float?
+  keyTerms    Json?
+  parties     Json?
+  dates       Json?
+  
+  // User association
+  userId      String
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  analyses     Analysis[]
+  explanations Explanation[]
+  chatSessions ChatSession[]
+  
+  @@map("documents")
+}
+
+model Analysis {
+  id          String      @id @default(cuid())
+  documentId  String
+  stage       AnalysisStage
+  
+  // Analysis results
+  result      Json
+  confidence  Float?
+  processingTime Int? // in milliseconds
+  
+  // AI model used
+  model       String
+  provider    String
+  cost        Float?
+  
+  createdAt   DateTime    @default(now())
+  
+  // Relations
+  document    Document    @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  
+  @@map("analyses")
+}
+
+model Explanation {
+  id            String    @id @default(cuid())
+  documentId    String
+  
+  // Explanation content
+  term          String
+  definition    String
+  context       String?
+  plainEnglish  String
+  examples      Json?
+  
+  // Positioning in document
+  startPosition Int?
+  endPosition   Int?
+  page          Int?
+  
+  // Metadata
+  difficulty    DifficultyLevel
+  category      String?
+  
+  createdAt     DateTime  @default(now())
+  
+  // Relations
+  document      Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  
+  @@map("explanations")
+}
+
+model ChatSession {
+  id          String    @id @default(cuid())
+  userId      String
+  documentId  String?
+  
+  // Session metadata
+  title       String?
+  isActive    Boolean   @default(true)
+  
+  // Chat messages stored as JSON
+  messages    Json      @default("[]")
+  
+  // Summary and insights
+  summary     String?
+  keyTopics   Json?
+  
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  
+  // Relations
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document    Document? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+  
+  @@map("chat_sessions")
+}
+
+model APIUsage {
+  id          String    @id @default(cuid())
+  userId      String
+  
+  // API call details
+  provider    String    // "openrouter", "perplexity"
+  model       String
+  endpoint    String
+  
+  // Usage metrics
+  tokensUsed  Int?
+  cost        Float?
+  
+  // Request/response data
+  requestData Json?
+  success     Boolean
+  errorMessage String?
+  
+  // Timing
+  responseTime Int?    // in milliseconds
+  timestamp   DateTime @default(now())
+  
+  // Relations
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@map("api_usage")
+}
+
+// Enums
+enum Role {
+  USER
+  ADMIN
+  MODERATOR
+}
+
+enum Plan {
+  FREE
+  BASIC
+  PREMIUM
+  ENTERPRISE
+}
+
+enum ExpertiseLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+enum DocumentType {
+  CONTRACT
+  AGREEMENT
+  LEASE
+  TERMS_OF_SERVICE
+  PRIVACY_POLICY
+  LEGAL_BRIEF
+  COURT_DOCUMENT
+  PATENT
+  TRADEMARK
+  OTHER
+}
+
+enum ProcessingStatus {
+  UPLOADED
+  PROCESSING
+  OCR_COMPLETE
+  ANALYSIS_COMPLETE
+  FAILED
+  COMPLETED
+}
+
+enum ComplexityLevel {
+  VERY_LOW
+  LOW
+  MEDIUM
+  HIGH
+  VERY_HIGH
+}
+
+enum AnalysisStage {
+  DOCUMENT_UNDERSTANDING
+  COMPLEXITY_DETECTION
+  CONTEXTUAL_EXPLANATION
+  RISK_ASSESSMENT
+  FINAL_SUMMARY
+}
+
+enum DifficultyLevel {
+  ELEMENTARY
+  SIMPLE
+  MODERATE
+  COMPLEX
+  EXPERT
+}
